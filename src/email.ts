@@ -119,9 +119,10 @@ export function renderContractorLead(r: LeadRequest, c: RankedContractor, photoU
 <p style="margin:0;white-space:pre-wrap;border-left:3px solid ${C.accent};padding-left:12px">${esc(r.description)}</p>
 <h2 style="margin:20px 0 6px;font-size:16px">Photos (${photoUrls.length})</h2>
 <p style="margin:0">${photoUrls.map((u, i) => `<a href="${esc(u)}" style="display:inline-block;margin:0 8px 8px 0;padding:8px 14px;border:1px solid ${C.line};border-radius:8px;color:${C.brand};text-decoration:none;font-weight:600">View photo ${i + 1}</a>`).join("")}</p>
+<p style="margin:6px 0 0;font-size:13px;color:#666">Photo links expire after 2 days. This request and its photos are deleted from QuoteLocal 2 days after it was submitted, so save anything you need.</p>
 ${button(`mailto:${r.email}?subject=${encodeURIComponent(`Your ${cat} quote request`)}`, "Reply to homeowner")}
 <p style="margin:0;color:${C.muted};font-size:13px">You're receiving this because ${esc(c.business_name)} is listed on QuoteLocal for ${esc(cat)}. Replying to this email goes straight to the homeowner.</p>`),
-    text: `New ${cat} request near ${r.zip} (~${c.distance_miles} mi)\n\nName: ${r.homeowner_name}\nEmail: ${r.email}\nPhone: ${phone}\nZIP: ${r.zip}\n\n${r.description}\n\nPhotos:\n${photoUrls.join("\n")}\n\nPlease contact the homeowner directly.`,
+    text: `New ${cat} request near ${r.zip} (~${c.distance_miles} mi)\n\nName: ${r.homeowner_name}\nEmail: ${r.email}\nPhone: ${phone}\nZIP: ${r.zip}\n\n${r.description}\n\nPhotos (links expire after 2 days):\n${photoUrls.join("\n")}\n\nPlease contact the homeowner directly.`,
   };
 }
 

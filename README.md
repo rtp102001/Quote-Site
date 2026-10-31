@@ -17,7 +17,7 @@ D1 rate limits per IP and email · email behind `EmailSender` (`console` mock, `
 ```
 src/index.ts        Worker router: form, /api/quote, /verify, contractor sign-up, /photos, /dev/outbox
 src/pages.ts        HTML pages (home form, contractor sign-up, messages)
-src/validation.ts   Form validation: 3–5 photos, image magic-byte check, 5 MB cap, NC ZIP, category
+src/validation.ts   Form validation: 3–5 photos, image magic-byte check, 5 MB cap, Johnston County ZIP, category
 src/ranking.ts      Top-10 ranking (formula below)
 src/geo.ts          ZIP lookup + haversine distance
 src/email.ts        EmailSender interface, Console/Resend/Cloudflare senders, email templates
@@ -81,3 +81,29 @@ New sign-ups start at 0 reviews, so they rank low until a real ratings source is
   and a consent/opt-out process before emailing contractors.
 - **Domain/brand:** pick a name and domain; add privacy policy/terms.
 - **GitHub:** sign in on the box to push to `rtp102001/Quote-Site`.
+
+## Data retention (2 days)
+
+Every homeowner request is **hard-deleted 48 hours after it is submitted**: contact info, ZIP,
+description, verification/photo tokens, photo rows, contractor match rows, email copies in the dev
+outbox, and the photos in R2. Contractor records are kept. Only an anonymous daily counter
+(`request_stats`: day, category, count — no PII) survives. Rate-limit buckets older than 48h are also dropped.
+
+- **Primary:** hourly Cron Trigger (`17 * * * *` in `wrangler.toml`) runs `purgeExpired()` in
+  `src/purge.ts`, up to 200 requests per run. If the `PHOTOS` R2 binding is missing it still purges D1.
+- **After purge:** contractor photo links return 410 with "Photos expired after 2 days". Lead emails and
+  the quote form state the 2-day retention.
+- **Backup (apply once R2 is enabled):** a bucket lifecycle rule that deletes objects after 2 days:
+
+  ```sh
+  npx wrangler r2 bucket lifecycle add quotelocal-photos purge-2d requests/ --expire-days 2
+  npx wrangler r2 bucket lifecycle list quotelocal-photos
+  ```
+  (Or Dashboard → R2 → quotelocal-photos → Settings → Object lifecycle rules → delete after 2 days.)
+- **Deploy note:** apply `migrations/0002_retention.sql` remotely (`wrangler d1 migrations apply quotelocal --remote`) before deploying.
+- **Local test:** `curl http://127.0.0.1:8787/cdn-cgi/handler/scheduled` triggers the purge under `wrangler dev`.
+  For e2e run dev with `--var PUBLIC_BASE_URL:http://127.0.0.1:8787` (the toml now points at workers.dev).
+
+**Free-tier cost:** Cron Triggers are free (5 per account on the free plan; this uses 1). 24 runs/day × ~8
+D1 queries each = ~200 queries/day, against 5M rows read and 100k rows written per day. Even at 100
+requests/day the purge writes roughly 1,000 rows a day. R2 deletes are free class-A-exempt operations.

@@ -4,11 +4,12 @@ import { esc } from "./html";
 import { homePage, layout, messagePage, signupPage } from "./pages";
 import { rankContractors, type ContractorRow } from "./ranking";
 import { checkRateLimits, QUOTE_LIMITS, SIGNUP_LIMITS } from "./ratelimit";
+import { purgeExpired } from "./purge";
 import { verifyTurnstile } from "./turnstile";
 import { validateQuote, validateSignup, type PhotoInput } from "./validation";
 
 export interface Env {
-  DB: D1Database; PHOTOS: R2Bucket;
+  DB: D1Database; PHOTOS?: R2Bucket;
   ENVIRONMENT: string; EMAIL_PROVIDER: string; EMAIL_FROM: string; PUBLIC_BASE_URL: string;
   TURNSTILE_SITE_KEY: string; TURNSTILE_SECRET_KEY: string;
   RESEND_API_KEY?: string; CLOUDFLARE_API_TOKEN?: string; CLOUDFLARE_EMAIL_API_URL?: string;
@@ -58,6 +59,7 @@ async function handleQuote(req: Request, env: Env): Promise<Response> {
     .bind(id, q.name, q.email, q.phone, q.zip, q.category, q.description, await sha256Hex(token), randomToken(), now, ip)];
   for (const [i, p] of q.photos.entries()) {
     const key = `requests/${id}/${i + 1}`;
+    if (!env.PHOTOS) throw new Error("PHOTOS bucket not configured");
     await env.PHOTOS.put(key, p.bytes, { httpMetadata: { contentType: p.type } });
     stmts.push(env.DB.prepare(`INSERT INTO quote_photos (id, request_id, r2_key, content_type, byte_size, original_name) VALUES (?, ?, ?, ?, ?, ?)`)
       .bind(crypto.randomUUID(), id, key, p.type, p.bytes.length, p.name.slice(0, 200)));
@@ -137,9 +139,11 @@ async function handlePhoto(url: URL, env: Env): Promise<Response> {
   const [, , reqId, n] = url.pathname.split("/");
   const t = url.searchParams.get("t") ?? "";
   const r = await env.DB.prepare("SELECT photo_access_token, status FROM quote_requests WHERE id = ?").bind(reqId).first<{ photo_access_token: string; status: string }>();
-  if (!r || r.photo_access_token !== t || r.status !== "notified") return new Response("Not found", { status: 404 });
-  const obj = await env.PHOTOS.get(`requests/${reqId}/${n}`);
-  if (!obj) return new Response("Not found", { status: 404 });
+  const expired = () => withStatus(messagePage("Photos expired", "Photos expired after 2 days. QuoteLocal deletes every request, including its photos, 2 days after it is submitted. Please contact the homeowner directly for more pictures."), 410);
+  if (!r) return expired();
+  if (r.photo_access_token !== t || r.status !== "notified") return new Response("Not found", { status: 404 });
+  const obj = env.PHOTOS ? await env.PHOTOS.get(`requests/${reqId}/${n}`) : null;
+  if (!obj) return expired();
   return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType ?? "application/octet-stream", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
 }
 
@@ -179,5 +183,8 @@ export default {
       console.error(e);
       return new Response("Something went wrong.", { status: 500 });
     }
+  },
+  async scheduled(_ev: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(purgeExpired(env).then((r) => console.log("purge", JSON.stringify(r))));
   },
 } satisfies ExportedHandler<Env>;

@@ -168,7 +168,8 @@ ${errorBox(errors)}
 ${icon("camera", 32)}<p><b>Drag photos here</b> or <span class="browse">browse your device</span></p><p class="hint">Show the problem area from a few angles.</p></div>
 <input class="vh" id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="Choose 3 to 5 photos">
 <div class="counter"><span id="photo-help">Add at least 3 photos.</span><span class="pill" id="photo-count" aria-live="polite">0 / 5</span></div>
-<ul class="thumbs" id="thumbs" aria-label="Selected photos"></ul></fieldset>
+<ul class="thumbs" id="thumbs" aria-label="Selected photos"></ul>
+<p class="hint">Privacy: your whole request (contact info, ZIP, description and photos) is permanently deleted from QuoteLocal 2 days after you submit it.</p></fieldset>
 <div class="grid2">
 <div class="field"><label for="name">Your name</label><input type="text" id="name" name="name" autocomplete="name" required maxlength="100" value="${v("name")}"></div>
 <div class="field"><label for="zip">ZIP code <span class="hint">(Johnston County)</span></label><input type="text" id="zip" name="zip" inputmode="numeric" autocomplete="postal-code" pattern="\\d{5}" maxlength="5" required value="${v("zip")}"></div>

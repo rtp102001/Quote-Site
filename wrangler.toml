@@ -17,6 +17,10 @@ CLOUDFLARE_ACCOUNT_ID = ""
 CLOUDFLARE_API_TOKEN = ""
 CLOUDFLARE_EMAIL_API_URL = ""
 
+# Hourly purge of homeowner requests older than 48h (src/purge.ts).
+[triggers]
+crons = ["17 * * * *"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "quotelocal"

@@ -1,9 +1,9 @@
 # E2E results
 
-Run: Thu Oct 29 2026 18:41:24 GMT-0400 (Eastern Daylight Time)
+Run: Sat Oct 31 2026 10:58:42 GMT-0400 (Eastern Daylight Time)
 Base: http://127.0.0.1:8787
 
-- PASS submit -> 202 {"ok":true,"requestId":"ee0a0a59-a8df-435a-9a45-ea291d4215ad","status":"pending_verification"}
+- PASS submit -> 202 {"ok":true,"requestId":"a65811ce-3a8d-48cf-8452-ed589702980f","status":"pending_verification"}
 - PASS 2 photos rejected -> 400
 - PASS out-of-county ZIP 27601 rejected with friendly message -> 400
 - PASS verification email rendered in mock outbox
@@ -36,21 +36,21 @@ Base: http://127.0.0.1:8787
 ```
 Subject: New Septic & Plumbing quote request near 27542
 To: sample.septic_plumbing.20@example.com
-Reply-To: e2e+1793313683337@example.com
+Reply-To: e2e+1793458721708@example.com
 
 New Septic & Plumbing request near 27542 (~10.5 mi)
 
 Name: E2E Homeowner
-Email: e2e+1793313683337@example.com
+Email: e2e+1793458721708@example.com
 Phone: (919) 555-0199
 ZIP: 27542
 
 Septic alarm is going off and the yard is soggy near the tank.
 
-Photos:
-http://127.0.0.1:8787/photos/ee0a0a59-a8df-435a-9a45-ea291d4215ad/1?t=vKBhq7eop-MoUG9K6bJoESOfKl9ubPK9xkpZRnub0fM
-http://127.0.0.1:8787/photos/ee0a0a59-a8df-435a-9a45-ea291d4215ad/2?t=vKBhq7eop-MoUG9K6bJoESOfKl9ubPK9xkpZRnub0fM
-http://127.0.0.1:8787/photos/ee0a0a59-a8df-435a-9a45-ea291d4215ad/3?t=vKBhq7eop-MoUG9K6bJoESOfKl9ubPK9xkpZRnub0fM
+Photos (links expire after 2 days):
+http://127.0.0.1:8787/photos/a65811ce-3a8d-48cf-8452-ed589702980f/1?t=9HL_2LZfiAJWRKtS7QshYPDMzIjHFxCT3FkBgVhudoM
+http://127.0.0.1:8787/photos/a65811ce-3a8d-48cf-8452-ed589702980f/2?t=9HL_2LZfiAJWRKtS7QshYPDMzIjHFxCT3FkBgVhudoM
+http://127.0.0.1:8787/photos/a65811ce-3a8d-48cf-8452-ed589702980f/3?t=9HL_2LZfiAJWRKtS7QshYPDMzIjHFxCT3FkBgVhudoM
 
 Please contact the homeowner directly.
 ```
