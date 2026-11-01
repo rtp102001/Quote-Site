@@ -10,6 +10,7 @@ export interface ContractorRow {
   service_radius_miles: number;
   rating: number;
   review_count: number;
+  rating_source_url?: string | null;
 }
 
 export interface RankedContractor extends ContractorRow {
@@ -37,9 +38,16 @@ export const WEIGHTS = { rating: 0, volume: 0, proximity: 1 } as const;
 export const MAX_DISTANCE_MILES = 50;
 export const TOP_N = 10;
 
+/** A rating only counts if it has a citable https source URL; otherwise treat it as unknown (0 reviews). */
+export function citableRating(c: Pick<ContractorRow, "rating" | "review_count" | "rating_source_url">) {
+  const ok = typeof c.rating_source_url === "string" && /^https:\/\/\S+$/.test(c.rating_source_url);
+  return ok ? { rating: c.rating, review_count: Math.max(0, c.review_count) } : { rating: 0, review_count: 0 };
+}
+
 export function scoreContractor(c: ContractorRow, distance: number) {
-  const n = Math.max(0, c.review_count);
-  const rating_component = ((c.rating * n + 4.0 * 10) / (n + 10)) / 5;
+  const cr = citableRating(c);
+  const n = cr.review_count;
+  const rating_component = ((cr.rating * n + 4.0 * 10) / (n + 10)) / 5;
   const volume_component = Math.min(1, Math.log10(1 + n) / Math.log10(501));
   const proximity_component = Math.max(0, 1 - distance / MAX_DISTANCE_MILES);
   const score =

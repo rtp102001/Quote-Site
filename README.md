@@ -107,3 +107,6 @@ outbox, and the photos in R2. Contractor records are kept. Only an anonymous dai
 **Free-tier cost:** Cron Triggers are free (5 per account on the free plan; this uses 1). 24 runs/day × ~8
 D1 queries each = ~200 queries/day, against 5M rows read and 100k rows written per day. Even at 100
 requests/day the purge writes roughly 1,000 rows a day. R2 deletes are free class-A-exempt operations.
+
+## Ratings
+Ratings count in ranking (and appear in data) only with a citable https `rating_source_url` (migration 0003). Record one locally with `node scripts/set-rating.mjs <id> <rating> <count> <https url> --apply-local`. `npm run check:predeploy` fails on sample contractors or ratings without a source.

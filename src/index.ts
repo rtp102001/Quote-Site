@@ -2,7 +2,7 @@ import { categoryLabel } from "./categories";
 import { createEmailSender, renderContractorLead, renderHomeownerConfirm, renderVerifyEmail, type LeadRequest } from "./email";
 import { esc } from "./html";
 import { homePage, layout, messagePage, signupPage } from "./pages";
-import { rankContractors, type ContractorRow } from "./ranking";
+import { citableRating, rankContractors, type ContractorRow } from "./ranking";
 import { checkRateLimits, QUOTE_LIMITS, SIGNUP_LIMITS } from "./ratelimit";
 import { purgeExpired } from "./purge";
 import { verifyTurnstile } from "./turnstile";
@@ -106,7 +106,7 @@ async function handleVerify(url: URL, env: Env): Promise<Response> {
     .bind(new Date().toISOString(), r.id).run();
   if (!claim.meta.changes) return messagePage("Already sent", "Your request was already confirmed.");
   const top = await dispatchRequest(env, r.id);
-  if (wantsJsonUrl(url)) return json({ ok: true, requestId: r.id, contractors: top.map((c) => ({ id: c.id, business_name: c.business_name, score: +c.score.toFixed(4), distance_miles: c.distance_miles, rating: c.rating, review_count: c.review_count })) });
+  if (wantsJsonUrl(url)) return json({ ok: true, requestId: r.id, contractors: top.map((c) => ({ id: c.id, business_name: c.business_name, score: +c.score.toFixed(4), distance_miles: c.distance_miles, ...citableRating(c), rating_source_url: c.rating_source_url ?? null })) });
   return messagePage("You're all set!", top.length ? `Your ${esc(categoryLabel(r.category))} request is on its way to <b>${top.length}</b> Johnston County pros. They'll contact you directly by phone or email.` : `Your email is confirmed, but no ${esc(categoryLabel(r.category))} pros cover your area yet. We'll keep your request and follow up.`);
 }
 const wantsJsonUrl = (u: URL) => u.searchParams.get("format") === "json";

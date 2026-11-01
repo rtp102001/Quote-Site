@@ -4,7 +4,7 @@ import serviceZips from "../data/service-zips.json";
 import { haversineMiles, lookupZip, serviceZip } from "../src/geo";
 
 const JOHNSTON = ["27501","27504","27520","27524","27527","27528","27529","27542","27555","27557","27568","27569","27576","27577","27591","27592","27593","27597","27603","28334","28366"];
-import { rankContractors, scoreContractor, type ContractorRow } from "../src/ranking";
+import { citableRating, rankContractors, scoreContractor, type ContractorRow } from "../src/ranking";
 
 const rows: ContractorRow[] = (contractors as any[]).map((c) => ({
   id: c.id, business_name: c.businessName, contact_name: c.contactName, email: c.email, phone: c.phone,
@@ -55,6 +55,17 @@ describe("ranking", () => {
   });
   it("unknown ZIP returns nobody", () => {
     expect(rankContractors("99999", rows)).toEqual([]);
+  });
+});
+
+describe("rating source", () => {
+  it("ignores ratings without an https source URL", () => {
+    expect(citableRating({ rating: 4.9, review_count: 240, rating_source_url: null })).toEqual({ rating: 0, review_count: 0 });
+    expect(citableRating({ rating: 4.9, review_count: 240, rating_source_url: "http://x" })).toEqual({ rating: 0, review_count: 0 });
+    expect(citableRating({ rating: 4.9, review_count: 240, rating_source_url: "https://g.page/r/abc" })).toEqual({ rating: 4.9, review_count: 240 });
+  });
+  it("sample seed ratings are not citable", () => {
+    for (const r of rows) expect(citableRating(r).review_count).toBe(0);
   });
 });
 
