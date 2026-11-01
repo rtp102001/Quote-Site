@@ -18,12 +18,11 @@ let res = await fetch(`${BASE}/api/quote`, { method: "POST", body: fd, headers: 
 const sub = await res.json();
 check(res.status === 202 && sub.ok, `submit -> ${res.status} ${JSON.stringify(sub)}`);
 
-// Negative: only 2 photos
+// Negative: no photos (minimum is 1)
 const fd2 = new FormData();
 for (const [k, v] of fd.entries()) if (k !== "photos") fd2.append(k, v);
-fd2.append("photos", new Blob([png], { type: "image/png" }), "a.png"); fd2.append("photos", new Blob([png], { type: "image/png" }), "b.png");
 res = await fetch(`${BASE}/api/quote`, { method: "POST", body: fd2, headers: { Accept: "application/json" } });
-check(res.status === 400, `2 photos rejected -> ${res.status}`);
+check(res.status === 400, `0 photos rejected -> ${res.status}`);
 
 // Negative: ZIP outside Johnston County (Raleigh 27601)
 const fd3 = new FormData();
@@ -53,13 +52,22 @@ check(outbox.some((m) => m.request_id === sub.requestId && m.kind === "homeowner
 res = await fetch(`${link}&format=json`);
 check(!(await res.text()).includes('"contractors"'), "second verify click does not resend");
 
-// Rate limit per email: 3/day (one already used above, 2-photo one failed validation before counting)
+// Rate limit per email: 3/day (one already used above, 0-photo one failed validation before counting)
 let last;
 for (let i = 0; i < 3; i++) last = await fetch(`${BASE}/api/quote`, { method: "POST", body: fd, headers: { Accept: "application/json" } });
 check(last.status === 429, `4th submission from same email rate-limited -> ${last.status}`);
+
+// SEO/AEO pages
+for (const p of ["/privacy", "/sitemap.xml", "/robots.txt", "/llms.txt", "/roofing", "/septic-plumbing", "/smithfield", "/archer-lodge"]) {
+  const r = await fetch(`${BASE}${p}`); const t = await r.text();
+  check(r.ok && !/aggregateRating|top-rated|best-reviewed/.test(t), `${p} -> ${r.status}, no rating claims`);
+}
+const home = await (await fetch(`${BASE}/`)).text();
+check(home.includes('"FAQPage"') && home.includes('rel="canonical"') && !home.includes("aggregateRating"), "home has FAQPage schema + canonical, no aggregateRating");
 
 writeFileSync("E2E_RESULTS.md", `# E2E results\n\nRun: ${new Date().toString()}\nBase: ${BASE}\n\n` +
   log.map((l) => `- ${l}`).join("\n") +
   `\n\n## Top 10 selected (Septic & Plumbing, ZIP 27542 Kenly, Johnston County)\n\n| # | Business | Rating | Reviews | Miles | Score |\n|---|---|---|---|---|---|\n` +
   ver.contractors.map((c, i) => `| ${i + 1} | ${c.business_name} | ${c.rating} | ${c.review_count} | ${c.distance_miles} | ${c.score} |`).join("\n") +
   `\n\n## Sample rendered lead email (text)\n\n\`\`\`\nSubject: ${leads[0].subject}\nTo: ${leads[0].to_address}\nReply-To: ${leads[0].reply_to}\n\n${leads[0].text_body}\n\`\`\`\n`);
+

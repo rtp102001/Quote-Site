@@ -1,7 +1,7 @@
 import { isCategory, type CategoryId } from "./categories";
 import { lookupZip, serviceZip } from "./geo";
 
-export const MIN_PHOTOS = 3;
+export const MIN_PHOTOS = 1;
 export const MAX_PHOTOS = 5;
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 export const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;

@@ -26,11 +26,14 @@ export interface RankedContractor extends ContractorRow {
  *                         ((rating*n + 4.0*10) / (n + 10)) / 5  -> a 5.0 with 2 reviews doesn't beat a 4.8 with 300
  *   volume_component    = min(1, log10(1 + n) / log10(1 + 500))
  *   proximity_component = max(0, 1 - distance / MAX_DISTANCE_MILES)   (MAX = 50)
- *   score = 0.50 * rating + 0.20 * volume + 0.30 * proximity
+ *   score = WEIGHTS.rating * rating + WEIGHTS.volume * volume + WEIGHTS.proximity * proximity
+ *   (currently proximity only: rating 0, volume 0, proximity 1)
  * Contractors are only eligible if the homeowner ZIP is within their own service radius
  * (and within MAX_DISTANCE_MILES). Ties break by distance, then id.
  */
-export const WEIGHTS = { rating: 0.5, volume: 0.2, proximity: 0.3 } as const;
+// No review source exists yet, so ranking is by proximity only. Restore rating/volume weights
+// (e.g. 0.5 / 0.2 / 0.3) once ratings come from a citable public source.
+export const WEIGHTS = { rating: 0, volume: 0, proximity: 1 } as const;
 export const MAX_DISTANCE_MILES = 50;
 export const TOP_N = 10;
 

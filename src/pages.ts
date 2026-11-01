@@ -1,5 +1,7 @@
 import { CATEGORIES } from "./categories";
 import { esc } from "./html";
+import { SITE_URL } from "./site";
+import { HOME_FAQ, faqLd, ORG_LD, SITE_LD, CAT_PAGES } from "./content";
 
 export const BRAND = "QuoteLocal";
 export const AREA = "Johnston County";
@@ -97,6 +99,7 @@ fieldset{border:0;padding:0;margin:0 0 16px}legend{padding:0;margin-bottom:8px}
 .thumbs button{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(43,36,32,.75);color:#fff;display:grid;place-items:center;cursor:pointer}
 .alert{border-radius:12px;padding:14px 16px;margin:0 0 18px;display:flex;gap:10px}
 .alert.err{background:#fdecea;border:1px solid #f3c2bd;color:#7d1d16}.alert ul{margin:0;padding-left:18px}
+.disclaim{font-size:.88rem;color:var(--muted);background:#fff8ee;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:14px 0}
 .fine{color:var(--muted);font-size:.85rem;text-align:center;margin:12px 0 0}
 .ts{margin:4px 0 16px;min-height:65px}
 .msg{max-width:620px;margin:48px auto;text-align:center}
@@ -112,16 +115,24 @@ fieldset{border:0;padding:0;margin:0 0 16px}legend{padding:0;margin-bottom:8px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
 
-export function layout(title: string, body: string, opts: { siteKey?: string; status?: number } = {}): Response {
+export interface PageMeta { description?: string; path?: string; fullTitle?: string; jsonLd?: object[] }
+export function layout(title: string, body: string, opts: { siteKey?: string; status?: number } & PageMeta = {}): Response {
+  const fullTitle = opts.fullTitle ?? `${title} · ${BRAND} — ${AREA}`;
+  const desc = opts.description ?? `Describe your job once and up to 10 local ${AREA}, NC contractors contact you directly. Free for homeowners.`;
+  const url = `${SITE_URL}${opts.path ?? "/"}`;
+  const meta = `<meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(url)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="${BRAND}"><meta property="og:title" content="${esc(fullTitle)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="${esc(fullTitle)}"><meta name="twitter:description" content="${esc(desc)}">
+${(opts.jsonLd ?? []).map((j) => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, "\\u003c")}</script>`).join("")}`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · ${BRAND} — ${AREA}</title><meta name="description" content="Free quotes from top-rated local contractors in Johnston County, NC.">
+<title>${esc(fullTitle)}</title>${meta}
 <meta name="theme-color" content="#2f6b4f"><style>${css}</style>
 ${opts.siteKey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' : ""}</head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="site-h"><div class="wrap"><a class="logo" href="/" aria-label="${BRAND} ${AREA} home"><span class="logo-mark">${icon("pin", 20)}</span><span>${BRAND}<small>${AREA}, NC</small></span></a>
 <nav class="nav" aria-label="Main"><a href="/contractors/signup">For contractors</a></nav></div></header>
 <main id="main">${body}</main>
-<footer class="site-f"><div class="wrap"><span>© ${BRAND} — ${AREA}, NC. Free for homeowners.</span><span>We connect you with local pros. We don't handle payments or projects.</span></div></footer>
+<footer class="site-f"><div class="wrap"><span>© ${BRAND} — ${AREA}, NC. Free for homeowners.</span><span>We send your request to local pros. We don't handle payments or projects. <a href="/privacy">Privacy &amp; Terms</a></span></div></footer>
 </body></html>`;
   return new Response(html, { status: opts.status ?? 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
@@ -137,20 +148,22 @@ export function homePage(siteKey: string, errors: string[] = [], values: Record<
   const catCards = CATEGORIES.map((c) => `<label class="cat"><input type="radio" name="category" value="${c.id}" required ${values.category === c.id ? "checked" : ""}>
 <span class="card"><span class="ico-w">${icon(c.id)}</span><b>${esc(c.label)}</b><span>${esc(CAT_BLURB[c.id])}</span></span></label>`).join("");
   const catLinks = CATEGORIES.map((c) => `<a class="cat" href="#request" data-cat="${c.id}"><span class="card"><span class="ico-w">${icon(c.id)}</span><b>${esc(c.label)}</b><span>${esc(CAT_BLURB[c.id])}</span></span></a>`).join("");
+  const faqHtml = HOME_FAQ.map(([q, a]) => `<details><summary><b>${esc(q)}</b></summary><p>${esc(a)}</p></details>`).join("");
   return layout("Free local quotes", `
 <section class="hero"><div class="wrap">
 <span class="eyebrow">${icon("pin", 14)} Serving all of ${AREA}, NC</span>
-<h1>Get quotes from <em>top-rated local pros</em> in one step.</h1>
-<p class="lead">Describe your project once, add a few photos, and we'll send it to up to 10 of the best-reviewed contractors near you, from Clayton to Benson. They contact you directly.</p>
+<h1>Get quotes from <em>local pros</em> with one request.</h1>
+<p class="lead">Describe your project once, add a few photos, and we'll send it to up to 10 contractors who serve your ZIP, from Clayton to Benson. They contact you directly.</p>
 <a class="btn" href="#request">Start my free request</a>
-<ul class="trust"><li>${icon("check", 18)} 100% free for homeowners</li><li>${icon("shield", 18)} Your info only goes to matched pros</li><li>${icon("pin", 18)} Local to ${AREA}</li></ul>
+<ul class="trust"><li>${icon("check", 18)} 100% free for homeowners</li><li>${icon("shield", 18)} Your request goes to up to 10 matched local pros, and no one else</li><li>${icon("pin", 18)} Local to ${AREA}</li></ul>
+<p class="disclaim">QuoteLocal doesn't check contractor licenses or insurance. Before hiring, ask each pro for a written estimate, proof of NC license and insurance, and references.</p>
 </div></section>
 
 <section aria-labelledby="how"><div class="wrap"><h2 id="how">How it works</h2><p class="sub">Three quick steps. No account needed.</p>
 <ol class="steps">
-<li class="step"><span class="n">${icon("form")}</span><div><h3>1. Tell us about the job</h3><p>Pick a service, describe what you need, and add 3 to 5 photos.</p></div></li>
+<li class="step"><span class="n">${icon("form")}</span><div><h3>1. Tell us about the job</h3><p>Pick a service, describe what you need, and add 1 to 5 photos.</p></div></li>
 <li class="step"><span class="n">${icon("mail")}</span><div><h3>2. Confirm your email</h3><p>One click confirms you're real. That keeps spam away from local pros.</p></div></li>
-<li class="step"><span class="n">${icon("phone")}</span><div><h3>3. Pros reach out</h3><p>Up to 10 top-rated contractors nearby get your request and contact you with a quote or ballpark.</p></div></li>
+<li class="step"><span class="n">${icon("phone")}</span><div><h3>3. Pros reach out</h3><p>Up to 10 local contractors near you get your request and contact you with a quote or ballpark.</p></div></li>
 </ol></div></section>
 
 <section aria-labelledby="services" style="padding-top:8px"><div class="wrap"><h2 id="services">Services we cover</h2><p class="sub">Choose a service to get started.</p>
@@ -163,11 +176,11 @@ ${errorBox(errors)}
 <fieldset><legend class="legend">What do you need help with?</legend><div class="cats">${catCards}</div></fieldset>
 <div class="field"><label for="description">Describe the job <span class="hint">(what's happening, how big, how soon)</span></label>
 <textarea id="description" name="description" required minlength="10" maxlength="4000" placeholder="e.g. Septic alarm keeps going off and the yard is soggy near the tank. House built in 1998.">${v("description")}</textarea></div>
-<fieldset><legend class="legend">Photos <span class="hint">(3 to 5 required · JPEG, PNG, WebP or GIF · up to 5 MB each)</span></legend>
+<fieldset><legend class="legend">Photos <span class="hint">(1 to 5 · more photos get better quotes · JPEG, PNG, WebP or GIF · up to 5 MB each)</span></legend>
 <div class="drop" id="drop" tabindex="0" role="button" aria-describedby="photo-count">
 ${icon("camera", 32)}<p><b>Drag photos here</b> or <span class="browse">browse your device</span></p><p class="hint">Show the problem area from a few angles.</p></div>
-<input class="vh" id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="Choose 3 to 5 photos">
-<div class="counter"><span id="photo-help">Add at least 3 photos.</span><span class="pill" id="photo-count" aria-live="polite">0 / 5</span></div>
+<input class="vh" id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="Choose 1 to 5 photos">
+<div class="counter"><span id="photo-help">Add at least 1 photo.</span><span class="pill" id="photo-count" aria-live="polite">0 / 5</span></div>
 <ul class="thumbs" id="thumbs" aria-label="Selected photos"></ul>
 <p class="hint">Privacy: your whole request (contact info, ZIP, description and photos) is permanently deleted from QuoteLocal 2 days after you submit it.</p></fieldset>
 <div class="grid2">
@@ -177,11 +190,14 @@ ${icon("camera", 32)}<p><b>Drag photos here</b> or <span class="browse">browse y
 <div class="field"><label for="phone">Phone</label><input type="tel" id="phone" name="phone" autocomplete="tel" required value="${v("phone")}"></div>
 </div>
 <div class="cf-turnstile ts" data-sitekey="${esc(siteKey)}"></div>
+<p class="disclaim">QuoteLocal doesn't check contractor licenses or insurance. Before hiring, ask each pro for a written estimate, proof of NC license and insurance, and references.</p>
 <button class="btn block" type="submit" id="submit">Send my request</button>
-<p class="fine">We'll email you a confirmation link first. Your details go only to the matched contractors.</p>
+<p class="fine">We'll email you a confirmation link first. Then your name, phone, email, ZIP, description and photos go to up to 10 matched local contractors, and no one else. See our <a href="/privacy">Privacy &amp; Terms</a>.</p>
 </form></div></div></section>
+<section aria-labelledby="faq-h"><div class="wrap"><h2 id="faq-h">Frequently asked questions</h2>${faqHtml}
+<p class="sub">Service guides: ${CAT_PAGES.map((c) => `<a href="/${c.slug}">${esc(c.h1.replace(" in Johnston County, NC", ""))}</a>`).join(" · ")}</p></div></section>
 <script>
-(()=>{const MAX=5,MIN=3,CAP=5*1024*1024,OK=["image/jpeg","image/png","image/webp","image/gif"];
+(()=>{const MAX=5,MIN=1,CAP=5*1024*1024,OK=["image/jpeg","image/png","image/webp","image/gif"];
 const input=document.getElementById('photos'),drop=document.getElementById('drop'),thumbs=document.getElementById('thumbs'),count=document.getElementById('photo-count'),help=document.getElementById('photo-help'),form=document.getElementById('quote-form');
 let files=[];
 function sync(){const dt=new DataTransfer();files.forEach(f=>dt.items.add(f));input.files=dt.files;thumbs.innerHTML='';
@@ -198,10 +214,12 @@ input.onchange=()=>{const l=[...input.files];add(l)};
 ['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
 drop.addEventListener('drop',e=>add([...e.dataTransfer.files]));
 document.querySelectorAll('a.cat[data-cat]').forEach(a=>a.addEventListener('click',()=>{const r=form.querySelector('input[value="'+a.dataset.cat+'"]');if(r)r.checked=true}));
-form.addEventListener('submit',e=>{if(files.length<MIN||files.length>MAX){e.preventDefault();help.textContent='Please add 3 to 5 photos.';count.className='pill bad';drop.focus();return}
+form.addEventListener('submit',e=>{if(files.length<MIN||files.length>MAX){e.preventDefault();help.textContent='Please add 1 to 5 photos.';count.className='pill bad';drop.focus();return}
 if(!form.checkValidity()){e.preventDefault();form.reportValidity()}});
 const err=document.getElementById('form-errors');if(err)err.focus();})();
-</script>`, { siteKey });
+</script>`, { siteKey, path: "/", fullTitle: "Free Home Repair Quotes in Johnston County, NC | QuoteLocal",
+    description: "Describe your job once, add photos, and up to 10 local Johnston County contractors contact you directly. Free for homeowners.",
+    jsonLd: [ORG_LD, SITE_LD, faqLd(HOME_FAQ)] });
 }
 
 export function signupPage(siteKey: string, errors: string[] = []): Response {
@@ -209,11 +227,11 @@ export function signupPage(siteKey: string, errors: string[] = []): Response {
   return layout("Contractor sign-up", `
 <section class="hero" style="padding-bottom:24px"><div class="wrap"><span class="eyebrow">${icon("pin", 14)} For ${AREA} contractors</span>
 <h1>Get real local jobs, <em>free</em>.</h1>
-<p class="lead">Homeowners describe the job and include photos. We send each request to up to 10 top-rated pros nearby, ranked by rating, reviews, and distance.</p></div></section>
+<p class="lead">Homeowners describe the job and include photos. We send each request to up to 10 pros near the job, ranked mostly by distance for now. Ratings will count once we collect them.</p></div></section>
 <section style="padding-top:8px"><div class="wrap two">
 <div><h2>Why join</h2><ul class="perks">
-<li>${icon("check")}<div><b>Verified homeowners.</b> Every request is email-confirmed and photo-backed.</div></li>
-<li>${icon("check")}<div><b>No lead fees.</b> Free during launch, and no bidding wars.</div></li>
+<li>${icon("check")}<div><b>Real requests.</b> Every one is email-confirmed and includes photos.</div></li>
+<li>${icon("check")}<div><b>Free during launch.</b> We'll give you at least 30 days' notice before any pricing starts, and you can leave anytime.</div></li>
 <li>${icon("check")}<div><b>Talk directly.</b> Reply straight to the homeowner. We stay out of the way.</div></li></ul></div>
 <div class="panel"><h2>Create your listing</h2><p class="sub">Takes one minute.</p>${errorBox(errors)}
 <form method="post" action="/api/contractors">
@@ -227,7 +245,8 @@ export function signupPage(siteKey: string, errors: string[] = []): Response {
 </div>
 <fieldset><legend class="legend">Services you offer</legend><div class="checks">${checks}</div></fieldset>
 <div class="cf-turnstile ts" data-sitekey="${esc(siteKey)}"></div>
-<button class="btn block" type="submit">Join ${BRAND}</button></form></div></div></section>`, { siteKey });
+<button class="btn block" type="submit">Join ${BRAND}</button></form></div></div></section>`, { siteKey, path: "/contractors/signup", fullTitle: "Contractor Sign-Up: Free Johnston County Job Requests | QuoteLocal",
+    description: "Johnston County, NC contractors: get homeowner job requests with photos, free during launch. Reply directly to homeowners." });
 }
 
 export function messagePage(title: string, msg: string, status = 200, cls: "ok" | "err" = "ok"): Response {

@@ -1,6 +1,6 @@
 # QuoteLocal — Johnston County, NC (MVP)
 
-Homeowners in **Johnston County, NC only** describe a job, upload 3–5 photos, confirm their email, and the request goes to the
+Homeowners in **Johnston County, NC only** describe a job, upload 1–5 photos, confirm their email, and the request goes to the
 **top 10 contractors** for that service near their ZIP. Contractors contact the homeowner directly.
 No payments, no project management.
 
@@ -17,7 +17,7 @@ D1 rate limits per IP and email · email behind `EmailSender` (`console` mock, `
 ```
 src/index.ts        Worker router: form, /api/quote, /verify, contractor sign-up, /photos, /dev/outbox
 src/pages.ts        HTML pages (home form, contractor sign-up, messages)
-src/validation.ts   Form validation: 3–5 photos, image magic-byte check, 5 MB cap, Johnston County ZIP, category
+src/validation.ts   Form validation: 1–5 photos, image magic-byte check, 5 MB cap, Johnston County ZIP, category
 src/ranking.ts      Top-10 ranking (formula below)
 src/geo.ts          ZIP lookup + haversine distance
 src/email.ts        EmailSender interface, Console/Resend/Cloudflare senders, email templates
@@ -52,7 +52,7 @@ To expand, add ZIPs in `scripts/generate-data.mjs` and run `npm run generate:dat
 ## Design
 Warm cream/terracotta/forest-green palette, system font stack, inline SVG icons (no external assets), mobile-first,
 skip link, visible focus rings, labeled fields, aria-live photo counter. Photo picker supports drag-and-drop,
-previews with remove buttons, and a 3–5 counter. Emails are table-based with inline styles for Gmail/Outlook.
+previews with remove buttons, and a 1–5 counter. Emails are table-based with inline styles for Gmail/Outlook.
 Screenshots are in `screenshots/`.
 
 ## Flow

@@ -1,6 +1,7 @@
 import { categoryLabel } from "./categories";
 import { esc } from "./html";
 import type { RankedContractor } from "./ranking";
+import { PRIVACY_URL } from "./site";
 
 export interface EmailMessage {
   to: string; replyTo?: string; subject: string; html: string; text: string;
@@ -77,7 +78,7 @@ const wrap = (preheader: string, body: string) =>
 <td style="background:${C.brand};color:#fff;border-radius:10px;width:36px;height:36px;text-align:center;font-weight:800;font-size:18px">Q</td>
 <td style="padding-left:10px;font-weight:800;font-size:18px">QuoteLocal<br><span style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:${C.accent};font-weight:700">Johnston County, NC</span></td></tr></table></td></tr>
 <tr><td style="background:${C.card};border:1px solid ${C.line};border-radius:16px;padding:28px 28px 24px;font-size:16px;line-height:1.6">${body}</td></tr>
-<tr><td style="padding:16px 8px;color:${C.muted};font-size:12px;line-height:1.5;text-align:center">QuoteLocal connects Johnston County homeowners with local contractors. We don't handle payments or projects.</td></tr>
+<tr><td style="padding:16px 8px;color:${C.muted};font-size:12px;line-height:1.5;text-align:center">QuoteLocal sends Johnston County homeowners' job requests to local contractors. We don't handle payments or projects.<br><a href="${PRIVACY_URL}" style="color:${C.muted}">Privacy &amp; Terms</a></td></tr>
 </table></td></tr></table></body></html>`;
 
 const button = (href: string, label: string) =>
@@ -89,7 +90,7 @@ export function renderVerifyEmail(p: { name: string; verifyUrl: string; category
   return {
     subject: "Confirm your QuoteLocal NC quote request",
     html: wrap(`One click to send your ${cat} request to local pros.`, `<h1 style="margin:0 0 12px;font-size:22px">Confirm your request</h1>
-<p style="margin:0 0 8px">Hi ${esc(p.name)},</p><p style="margin:0">Confirm your email and we'll send your <b>${esc(cat)}</b> request to up to 10 top-rated Johnston County contractors.</p>
+<p style="margin:0 0 8px">Hi ${esc(p.name)},</p><p style="margin:0">Confirm your email and we'll send your <b>${esc(cat)}</b> request to up to 10 Johnston County contractors near you.</p>
 ${button(p.verifyUrl, "Confirm & send my request")}
 <p style="margin:0;color:${C.muted};font-size:13px">Button not working? Paste this link into your browser:<br><a href="${esc(p.verifyUrl)}" style="color:${C.brand};word-break:break-all">${esc(p.verifyUrl)}</a></p>
 <p style="margin:16px 0 0;color:${C.muted};font-size:13px">Didn't request this? You can ignore this email.</p>`),
@@ -131,7 +132,7 @@ export function renderHomeownerConfirm(r: LeadRequest, count: number): Omit<Emai
   return {
     subject: `Your ${cat} request was sent to ${count} contractors`,
     html: wrap(`Your request went to ${count} local pros.`, `<h1 style="margin:0 0 12px;font-size:22px">Your request is on its way</h1>
-<p style="margin:0 0 8px">Hi ${esc(r.homeowner_name)},</p><p style="margin:0">We sent your <b>${esc(cat)}</b> request to <b>${count}</b> top-rated contractors near ${esc(r.zip)}. They'll contact you directly by phone or email, usually within a business day.</p>
+<p style="margin:0 0 8px">Hi ${esc(r.homeowner_name)},</p><p style="margin:0">We sent your <b>${esc(cat)}</b> request to <b>${count}</b> contractors near ${esc(r.zip)}. They'll contact you directly by phone or email.</p>
 <p style="margin:16px 0 0;color:${C.muted};font-size:14px">Tip: ask each pro for a written estimate, proof of license and insurance, and references.</p>`),
     text: `Hi ${r.homeowner_name},\n\nYour request was sent to ${count} local ${cat} contractors. They'll contact you directly.`,
   };

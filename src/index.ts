@@ -6,6 +6,7 @@ import { rankContractors, type ContractorRow } from "./ranking";
 import { checkRateLimits, QUOTE_LIMITS, SIGNUP_LIMITS } from "./ratelimit";
 import { purgeExpired } from "./purge";
 import { verifyTurnstile } from "./turnstile";
+import { seoRoute } from "./seo";
 import { validateQuote, validateSignup, type PhotoInput } from "./validation";
 
 export interface Env {
@@ -69,7 +70,7 @@ async function handleQuote(req: Request, env: Env): Promise<Response> {
   const verifyUrl = `${env.PUBLIC_BASE_URL}/verify?token=${encodeURIComponent(token)}`;
   await createEmailSender(env).send({ to: q.email, kind: "verify", requestId: id, ...renderVerifyEmail({ name: q.name, verifyUrl, categoryId: q.category }) });
   if (asJson) return json({ ok: true, requestId: id, status: "pending_verification" }, 202);
-  return messagePage("Check your email", `Thanks, ${esc(q.name)}! We sent a confirmation link to <b>${esc(q.email)}</b>. Click it and we'll send your request to top-rated local pros. Don't see it? Check your spam folder.`, 202);
+  return messagePage("Check your email", `Thanks, ${esc(q.name)}! We sent a confirmation link to <b>${esc(q.email)}</b>. Click it and we'll send your request to local pros. Don't see it? Check your spam folder.`, 202);
 }
 
 export async function dispatchRequest(env: Env, requestId: string) {
@@ -106,7 +107,7 @@ async function handleVerify(url: URL, env: Env): Promise<Response> {
   if (!claim.meta.changes) return messagePage("Already sent", "Your request was already confirmed.");
   const top = await dispatchRequest(env, r.id);
   if (wantsJsonUrl(url)) return json({ ok: true, requestId: r.id, contractors: top.map((c) => ({ id: c.id, business_name: c.business_name, score: +c.score.toFixed(4), distance_miles: c.distance_miles, rating: c.rating, review_count: c.review_count })) });
-  return messagePage("You're all set!", top.length ? `Your ${esc(categoryLabel(r.category))} request is on its way to <b>${top.length}</b> top-rated Johnston County pros. Expect calls or emails soon, usually within a business day.` : `Your email is confirmed, but no ${esc(categoryLabel(r.category))} pros cover your area yet. We'll keep your request and follow up.`);
+  return messagePage("You're all set!", top.length ? `Your ${esc(categoryLabel(r.category))} request is on its way to <b>${top.length}</b> Johnston County pros. They'll contact you directly by phone or email.` : `Your email is confirmed, but no ${esc(categoryLabel(r.category))} pros cover your area yet. We'll keep your request and follow up.`);
 }
 const wantsJsonUrl = (u: URL) => u.searchParams.get("format") === "json";
 
@@ -132,7 +133,7 @@ async function handleSignup(req: Request, env: Env): Promise<Response> {
     ...c.categories.map((cat) => env.DB.prepare("INSERT INTO contractor_categories (contractor_id, category) VALUES (?, ?)").bind(id, cat)),
   ]);
   if (asJson) return json({ ok: true, contractorId: id }, 201);
-  return messagePage("Welcome aboard!", `Thanks, ${esc(c.business_name)}! Matching Johnston County requests will arrive at ${esc(c.email)}. New listings start without reviews, so your ranking grows as ratings come in.`, 201);
+  return messagePage("Welcome aboard!", `Thanks, ${esc(c.business_name)}! Matching Johnston County requests will arrive at ${esc(c.email)}. For now, requests are matched mostly by distance from the job.`, 201);
 }
 
 async function handlePhoto(url: URL, env: Env): Promise<Response> {
@@ -177,6 +178,7 @@ export default {
         if (env.ENVIRONMENT !== "development") return new Response("Not found", { status: 404 });
         return await handleOutbox(url, env);
       }
+      if (req.method === "GET") { const r = seoRoute(p); if (r) return r; }
       if (p === "/health") return json({ ok: true });
       return new Response("Not found", { status: 404 });
     } catch (e) {

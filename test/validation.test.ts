@@ -11,8 +11,9 @@ describe("validateQuote", () => {
     expect(r.ok).toBe(true);
     if (r.ok) { expect(r.value.email).toBe("pat@example.com"); expect(r.value.phone).toBe("9195550123"); }
   });
-  it("requires 3-5 photos", () => {
-    expect(validateQuote({ ...good, photos: [photo(), photo()] }).ok).toBe(false);
+  it("requires 1-5 photos", () => {
+    expect(validateQuote({ ...good, photos: [] }).ok).toBe(false);
+    expect(validateQuote({ ...good, photos: [photo()] }).ok).toBe(true);
     expect(validateQuote({ ...good, photos: Array(6).fill(photo()) }).ok).toBe(false);
     expect(validateQuote({ ...good, photos: Array(5).fill(photo()) }).ok).toBe(true);
   });

@@ -40,10 +40,14 @@ describe("ranking", () => {
   it("seed contractors are based in or near Johnston County", () => {
     for (const r of rows) expect(haversineMiles(lookupZip(r.zip)!, lookupZip("27577")!)).toBeLessThan(35);
   });
-  it("Bayesian rating: 4.8 with 300 reviews beats 5.0 with 2 reviews at equal distance", () => {
+  it("ratings and review counts don't affect score yet (proximity only)", () => {
     const a = scoreContractor({ rating: 4.8, review_count: 300 } as ContractorRow, 10);
-    const b = scoreContractor({ rating: 5.0, review_count: 2 } as ContractorRow, 10);
-    expect(a.score).toBeGreaterThan(b.score);
+    const b = scoreContractor({ rating: 0, review_count: 0 } as ContractorRow, 10);
+    expect(a.score).toBe(b.score);
+  });
+  it("ranks strictly by distance", () => {
+    const top = rankContractors("27577", inCat("roofing"));
+    for (let i = 1; i < top.length; i++) expect(top[i - 1].distance_miles).toBeLessThanOrEqual(top[i].distance_miles);
   });
   it("closer wins when quality is equal", () => {
     const base = { rating: 4.5, review_count: 100 } as ContractorRow;

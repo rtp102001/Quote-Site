@@ -2,7 +2,7 @@
   "name": "quotelocal-nc",
   "private": true,
   "version": "0.1.0",
-  "description": "QuoteLocal NC — local quote requests for North Carolina homeowners.",
+  "description": "QuoteLocal NC \u2014 local quote requests for North Carolina homeowners.",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -13,9 +13,10 @@
     "typecheck": "tsc --noEmit",
     "generate:data": "node scripts/generate-data.mjs",
     "db:migrate": "wrangler d1 migrations apply quotelocal --local",
-    "db:seed": "wrangler d1 execute quotelocal --local --file=./seed/contractors.sql",
-    "db:reset": "rm -rf .wrangler/state && npm run db:migrate && npm run db:seed",
-    "e2e": "node scripts/e2e.mjs"
+    "seed:dev": "wrangler d1 execute quotelocal --local --file=./seed/contractors.sql",
+    "db:reset": "rm -rf .wrangler/state && npm run db:migrate && npm run seed:dev",
+    "e2e": "node scripts/e2e.mjs",
+    "check:predeploy": "node scripts/predeploy-check.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20251014.0",
