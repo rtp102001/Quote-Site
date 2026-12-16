@@ -1,4 +1,4 @@
-// End-to-end test against a running `wrangler dev` (default http://127.0.0.1:8787).
+// End-to-end test against the dev server (default http://127.0.0.1:8787).
 // Submits a quote with 3 generated PNGs + the Turnstile dummy token, verifies the email link
 // from the mock outbox, and checks that exactly 10 contractors were notified.
 import { writeFileSync } from "node:fs";
@@ -37,13 +37,15 @@ check(!!verify, "verification email rendered in mock outbox");
 const link = verify.text_body.match(/https?:\/\/\S+verify\?token=\S+/)[0];
 res = await fetch(`${link}&format=json`);
 const ver = await res.json();
-check(res.ok && ver.contractors.length === 10, `verify -> exactly ${ver.contractors?.length} contractors selected`);
+check(res.ok && ver.contractors.length > 0 && ver.contractors.length <= 10, `verify -> ${ver.contractors?.length} contractors selected, ranked by distance`);
 console.table(ver.contractors);
 
 outbox = await (await fetch(`${BASE}/dev/outbox.json`)).json();
 const leads = outbox.filter((m) => m.request_id === sub.requestId && m.kind === "contractor_lead");
-check(leads.length === 10, `${leads.length} contractor lead emails rendered`);
-check(leads.every((m) => m.to_address.endsWith("@example.com") && m.reply_to === email), "leads go to SAMPLE @example.com contractors, reply-to homeowner");
+check(leads.length === ver.contractors.length && leads.length > 0 && leads.length <= 10, `${leads.length} contractor lead emails rendered`);
+check(leads.every((m) => m.reply_to === email && !m.to_address.endsWith("@example.com")), "leads go to seeded contractors, reply-to homeowner, nothing sent");
+const distances = ver.contractors.map((c) => c.distance_miles);
+check(distances.every((d, i) => i === 0 || distances[i - 1] <= d), `contractors ranked by distance ${distances.join(", ")}`);
 const photoUrl = leads[0].text_body.match(/https?:\/\/\S+\/photos\/\S+/)[0];
 res = await fetch(photoUrl);
 check(res.ok && res.headers.get("content-type") === "image/png", `photo link serves image -> ${res.status}`);
@@ -64,6 +66,21 @@ for (const p of ["/privacy", "/sitemap.xml", "/robots.txt", "/llms.txt", "/roofi
 }
 const home = await (await fetch(`${BASE}/`)).text();
 check(home.includes('"FAQPage"') && home.includes('rel="canonical"') && !home.includes("aggregateRating"), "home has FAQPage schema + canonical, no aggregateRating");
+check(!home.includes("privacy@") && !home.includes("@YOURDOMAIN"), "contact email is off the home page");
+
+const admin = await fetch(`${BASE}/admin`);
+const adminHtml = await admin.text();
+check(admin.status === 200 && adminHtml.includes("Signed in as Local owner") && !/aggregateRating/.test(adminHtml), `admin as local owner -> ${admin.status}`);
+const locked = await fetch(`${BASE}/admin`, { headers: { "x-cursor-identity-v2": "not-a-token" } });
+check(locked.status === 401 && (await locked.text()).includes("Sign in required"), `admin without a real sign-in -> ${locked.status}`);
+
+const expired = await fetch(`${BASE}/dev/expire?id=${sub.requestId}`, { method: "POST" });
+check(expired.ok, `backdated request for purge -> ${expired.status}`);
+const purged = await fetch(`${BASE}/api/cron/purge`);
+const purgeBody = await purged.json();
+check(purged.ok && purgeBody.requests >= 1 && purgeBody.storageDeleted >= 1, `purge deleted request and photos -> ${JSON.stringify(purgeBody)}`);
+const gone = await fetch(photoUrl);
+check(gone.status === 410 && (await gone.text()).includes("Photos expired after 2 days"), `purged photo link -> ${gone.status}`);
 
 writeFileSync("E2E_RESULTS.md", `# E2E results\n\nRun: ${new Date().toString()}\nBase: ${BASE}\n\n` +
   log.map((l) => `- ${l}`).join("\n") +

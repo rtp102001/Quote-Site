@@ -6,16 +6,20 @@ No payments, no project management.
 
 Categories: Landscaping, HVAC, Roofing, Septic & Plumbing, Electrical.
 
-> **Status: local only.** Not deployed. Seed contractors are **SAMPLE / FAKE** (names start with `SAMPLE:`,
-> emails `@example.com`, phones `555…`). Email is a console/mock sender locally. Nothing is sent.
+> **Status: private preview, not public.** Hosted as a Grok Build app when the owner publishes it from the app tray.
+> Nothing is public and no domain is connected. Email stays in console/log mode until a sender is chosen. Nothing is sent.
+> The launch seed is the real Johnston County list in `seed/contractors-johnston-real.sql`, with every rating stored as 0.
+> `seed/contractors.sql` is still the old SAMPLE/FAKE list and is not loaded.
 
 ## Stack
-Cloudflare Workers (TypeScript) · D1 (data) · R2 (photos) · Turnstile (bot check, test keys locally) ·
-D1 rate limits per IP and email · email behind `EmailSender` (`console` mock, `resend`, `cloudflare`).
+Next.js on Grok Build app hosting (Node) · Postgres (`cursor-app.json`, local PGlite when `DATABASE_URL` is unset) ·
+photo bytes in Postgres (this host has no object store) · hourly purge via `vercel.json` cron plus an hourly backup on the next request ·
+Turnstile (Cloudflare's public test keys until a real widget is added in App secrets) ·
+Grok Build sign-in on `/admin` only (`cursor/identity.ts`) · email behind `EmailSender` (`console` log, `resend`, `cloudflare`).
 
 ## Layout
 ```
-src/index.ts        Worker router: form, /api/quote, /verify, contractor sign-up, /photos, /dev/outbox
+src/index.ts        Router: form, /api/quote, /verify, contractor sign-up, /photos, /admin, /dev/outbox, /api/cron/purge
 src/pages.ts        HTML pages (home form, contractor sign-up, messages)
 src/validation.ts   Form validation: 1–5 photos, image magic-byte check, 5 MB cap, Johnston County ZIP, category
 src/ranking.ts      Top-10 ranking (formula below)
@@ -28,22 +32,22 @@ data/service-zips.json  The 21 Johnston County ZIPs homeowners may submit from (
 data/base-zips.json     Service ZIPs + 6 nearby towns where contractors may be based (Wilson, Goldsboro, SE Raleigh, Fuquay-Varina, Lillington, Pikeville)
 data/contractors.json, seed/contractors.sql   SAMPLE/FAKE contractors (100: 20 per category, 14 in-county + 6 nearby)
 scripts/generate-data.mjs   Regenerates the ZIP table and sample seed
-scripts/e2e.mjs     End-to-end test against wrangler dev → writes E2E_RESULTS.md
-migrations/0001_init.sql    D1 schema
+scripts/e2e.mjs     End-to-end test against the dev server → writes E2E_RESULTS.md
+migrations/0001_init.sql    Postgres schema (photos stored as bytea)
 test/*.test.ts      Vitest unit tests
 ```
 
 ## Run locally
 ```bash
 npm install
-npm run db:reset        # local D1: apply migrations + load SAMPLE seed
-npm run dev             # wrangler dev on http://127.0.0.1:8787
+npm run dev             # next dev on http://127.0.0.1:8787 (PGlite + real seed, ratings 0)
 # in another terminal:
-npm run e2e             # end-to-end submission, verify, top-10 check
+npm run e2e             # submission, distance ranking, photo, admin sign-in, purge
 npm test                # unit tests
+npm run check:predeploy # sample-data and launch rating checks
 ```
-- Form: http://127.0.0.1:8787/ · Contractor sign-up: /contractors/signup
-- Mock outbox (dev only): http://127.0.0.1:8787/dev/outbox (click a subject to see the rendered email)
+- Form: http://127.0.0.1:8787/ · Contractor sign-up: /contractors/signup · Owner: /admin
+- Email log (preview only, nothing sent): http://127.0.0.1:8787/dev/outbox
 
 ## Service area
 Only Johnston County ZIPs are accepted; any other ZIP gets a friendly "we only serve Johnston County right now" message.
@@ -57,56 +61,37 @@ Screenshots are in `screenshots/`.
 
 ## Flow
 1. `POST /api/quote` (multipart): Turnstile check → validation → rate limits (5/hour per IP, 3/day per email) →
-   photos to R2 → request saved `pending` → verification email (token stored as SHA-256 hash).
+   photos into Postgres → request saved `pending` → verification email (token stored as SHA-256 hash). On this preview the email is only logged.
 2. `GET /verify?token=…`: atomically marks the request `notified`, ranks contractors, emails the top 10
    (reply-to = homeowner, photo links are tokenized), and sends the homeowner a confirmation. Re-clicks don't resend.
 
 ## Ranking
 Only contractors in the category whose service radius covers the homeowner's ZIP (and ≤ 50 mi) are eligible.
-```
-rating    = ((rating*n + 4.0*10) / (n + 10)) / 5      # Bayesian: few reviews pull toward 4.0
-volume    = min(1, log10(1+n) / log10(501))
-proximity = max(0, 1 - miles/50)
-score     = 0.50*rating + 0.20*volume + 0.30*proximity  # top 10 by score
-```
-New sign-ups start at 0 reviews, so they rank low until a real ratings source is wired in.
+Distance is the only weight right now (`WEIGHTS` in `src/ranking.ts`: rating 0, volume 0, proximity 1), because no rating has a source link.
+The rating and volume terms stay in the code for later, and a rating still counts as zero unless `rating_source_url` is https.
 
-## Before deploying (not done)
-- **Cloudflare:** create the D1 database (put its real `database_id` in `wrangler.toml`), R2 bucket `quotelocal-photos`,
-  a Turnstile widget (real site key; secret via `wrangler secret put TURNSTILE_SECRET_KEY`), apply migrations `--remote`.
-  Do **not** load `seed/contractors.sql` in production.
-- **Email:** set `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` secret (or `cloudflare` + URL/token), verified sender domain,
-  SPF/DKIM, `EMAIL_FROM`. Set `ENVIRONMENT=production` (disables /dev/outbox) and `PUBLIC_BASE_URL`.
-- **Contractor data:** a real NC source (sign-ups + vetting, licensing board lookup, or a ratings API such as Google Places)
-  and a consent/opt-out process before emailing contractors.
-- **Domain/brand:** pick a name and domain; add privacy policy/terms.
-- **GitHub:** sign in on the box to push to `rtp102001/Quote-Site`.
+## Before a public launch (not done)
+Do not publish this app publicly and do not connect a domain until the owner says so. A private Grok Build app (People you invite) is the review step.
+- **Database:** `cursor-app.json` asks Grok Build for Postgres. `npm run build` applies `migrations/` and, when the contractors table is empty, loads the real seed with ratings at 0.
+- **Photos:** stored in `quote_photos.bytes`. There is no object bucket on this host.
+- **Sign-in:** `/admin` calls `requireIdentity`. Homeowners and contractors have no accounts. On a published app the platform sets `CURSOR_APP_ID` and a missing sign-in is rejected. Locally, with that unset, a request with no identity header is the invented viewer in `cursor/identity.dev.ts`.
+- **Purge:** `vercel.json` schedules `GET /api/cron/purge` at minute 17 of every hour. The same job also runs on the next request if an hour has passed, so a quiet cron still deletes expired rows. In production the route accepts `CRON_SECRET` or Vercel's cron header.
+- **Bot check:** Turnstile stays. The preview uses Cloudflare's public test keys, which always pass. Put `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in App secrets before a public launch. Do not commit those values.
+- **Email:** leave `EMAIL_PROVIDER` unset or `console`. Set `ENVIRONMENT=production` to hide `/dev/outbox`. A real sender (`resend` or `cloudflare`) and `EMAIL_FROM` are still unchosen. Do not email contractors until there is consent and an opt-out.
+- **Contact:** no contact email is published.
+- **Ratings:** `npm run check:predeploy` fails if a production seed row has a rating without an https `rating_source_url`. The launch seed is all zeros.
 
 ## Data retention (2 days)
 
 Every homeowner request is **hard-deleted 48 hours after it is submitted**: contact info, ZIP,
-description, verification/photo tokens, photo rows, contractor match rows, email copies in the dev
-outbox, and the photos in R2. Contractor records are kept. Only an anonymous daily counter
+description, verification/photo tokens, photo rows (including the bytes), contractor match rows, and email copies in the
+outbox. Contractor records are kept. Only an anonymous daily counter
 (`request_stats`: day, category, count — no PII) survives. Rate-limit buckets older than 48h are also dropped.
 
-- **Primary:** hourly Cron Trigger (`17 * * * *` in `wrangler.toml`) runs `purgeExpired()` in
-  `src/purge.ts`, up to 200 requests per run. If the `PHOTOS` R2 binding is missing it still purges D1.
-- **After purge:** contractor photo links return 410 with "Photos expired after 2 days". Lead emails and
-  the quote form state the 2-day retention.
-- **Backup (apply once R2 is enabled):** a bucket lifecycle rule that deletes objects after 2 days:
-
-  ```sh
-  npx wrangler r2 bucket lifecycle add quotelocal-photos purge-2d requests/ --expire-days 2
-  npx wrangler r2 bucket lifecycle list quotelocal-photos
-  ```
-  (Or Dashboard → R2 → quotelocal-photos → Settings → Object lifecycle rules → delete after 2 days.)
-- **Deploy note:** apply `migrations/0002_retention.sql` remotely (`wrangler d1 migrations apply quotelocal --remote`) before deploying.
-- **Local test:** `curl http://127.0.0.1:8787/cdn-cgi/handler/scheduled` triggers the purge under `wrangler dev`.
-  For e2e run dev with `--var PUBLIC_BASE_URL:http://127.0.0.1:8787` (the toml now points at workers.dev).
-
-**Free-tier cost:** Cron Triggers are free (5 per account on the free plan; this uses 1). 24 runs/day × ~8
-D1 queries each = ~200 queries/day, against 5M rows read and 100k rows written per day. Even at 100
-requests/day the purge writes roughly 1,000 rows a day. R2 deletes are free class-A-exempt operations.
+- **Primary:** `vercel.json` cron `17 * * * *` calls `/api/cron/purge`, which runs `purgeExpired()` in `src/purge.ts`, up to 200 requests per run.
+- **Backup:** if that hour's cron did not run, the next request runs the same purge. Photo bytes are in the database, so deleting the photo rows deletes the files.
+- **After purge:** contractor photo links return 410 with "Photos expired after 2 days". Lead emails and the quote form state the 2-day retention.
+- **Local test:** `POST /dev/expire?id=<requestId>` (preview only) backdates a request, then `GET /api/cron/purge` deletes it.
 
 ## Ratings
-Ratings count in ranking (and appear in data) only with a citable https `rating_source_url` (migration 0003). Record one locally with `node scripts/set-rating.mjs <id> <rating> <count> <https url> --apply-local`. `npm run check:predeploy` fails on sample contractors or ratings without a source.
+Ratings count in ranking only with a citable https `rating_source_url`. The launch seed stores every rating and review count as 0, so nothing is shown. Record one later with `node scripts/set-rating.mjs <id> <rating> <count> <https url> --apply-local` (needs `DATABASE_URL`). `npm run check:predeploy` fails on sample contractors or ratings without a source, and prints the launch rating check.

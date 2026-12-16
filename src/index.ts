@@ -1,24 +1,36 @@
+import { addContractor, adminDenied, adminPage, listContractors } from "./admin";
+import { appConfig, clientIp, cronAuthorized } from "./config";
 import { categoryLabel } from "./categories";
+import { getDb } from "./db";
 import { createEmailSender, renderContractorLead, renderHomeownerConfirm, renderVerifyEmail, type LeadRequest } from "./email";
 import { esc } from "./html";
 import { homePage, layout, messagePage, signupPage } from "./pages";
 import { citableRating, rankContractors, type ContractorRow } from "./ranking";
 import { checkRateLimits, QUOTE_LIMITS, SIGNUP_LIMITS } from "./ratelimit";
-import { purgeExpired } from "./purge";
-import { verifyTurnstile } from "./turnstile";
+import { purgeExpired, purgeIfDue } from "./purge";
+import { requireIdentity } from "../cursor/identity";
 import { seoRoute } from "./seo";
+import type { Sql } from "./sql";
+import { verifyTurnstile } from "./turnstile";
 import { validateQuote, validateSignup, type PhotoInput } from "./validation";
 
 export interface Env {
-  DB: D1Database; PHOTOS?: R2Bucket;
-  ENVIRONMENT: string; EMAIL_PROVIDER: string; EMAIL_FROM: string; PUBLIC_BASE_URL: string;
-  TURNSTILE_SITE_KEY: string; TURNSTILE_SECRET_KEY: string;
-  RESEND_API_KEY?: string; CLOUDFLARE_API_TOKEN?: string; CLOUDFLARE_EMAIL_API_URL?: string;
+  DB: Sql;
+  ENVIRONMENT: string;
+  EMAIL_PROVIDER: string;
+  EMAIL_FROM: string;
+  PUBLIC_BASE_URL: string;
+  TURNSTILE_SITE_KEY: string;
+  TURNSTILE_SECRET_KEY: string;
+  RESEND_API_KEY?: string;
+  CLOUDFLARE_API_TOKEN?: string;
+  CLOUDFLARE_EMAIL_API_URL?: string;
+  showOutbox: boolean;
+  production: boolean;
 }
 
 const wantsJson = (req: Request) => (req.headers.get("Accept") ?? "").includes("application/json");
 const json = (data: unknown, status = 200) => Response.json(data, { status });
-const clientIp = (req: Request) => req.headers.get("CF-Connecting-IP") ?? "127.0.0.1";
 
 export async function sha256Hex(s: string): Promise<string> {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -27,6 +39,17 @@ export async function sha256Hex(s: string): Promise<string> {
 function randomToken(): string {
   const b = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function asBytes(value: unknown): Uint8Array | null {
+  if (value instanceof Uint8Array) return value;
+  if (typeof value === "string" && value.startsWith("\\x")) {
+    const hex = value.slice(2);
+    const out = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < out.length; i++) out[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    return out;
+  }
+  return null;
 }
 
 async function handleQuote(req: Request, env: Env): Promise<Response> {
@@ -60,10 +83,8 @@ async function handleQuote(req: Request, env: Env): Promise<Response> {
     .bind(id, q.name, q.email, q.phone, q.zip, q.category, q.description, await sha256Hex(token), randomToken(), now, ip)];
   for (const [i, p] of q.photos.entries()) {
     const key = `requests/${id}/${i + 1}`;
-    if (!env.PHOTOS) throw new Error("PHOTOS bucket not configured");
-    await env.PHOTOS.put(key, p.bytes, { httpMetadata: { contentType: p.type } });
-    stmts.push(env.DB.prepare(`INSERT INTO quote_photos (id, request_id, r2_key, content_type, byte_size, original_name) VALUES (?, ?, ?, ?, ?, ?)`)
-      .bind(crypto.randomUUID(), id, key, p.type, p.bytes.length, p.name.slice(0, 200)));
+    stmts.push(env.DB.prepare(`INSERT INTO quote_photos (id, request_id, storage_key, content_type, byte_size, original_name, bytes) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .bind(crypto.randomUUID(), id, key, p.type, p.bytes.length, p.name.slice(0, 200), p.bytes));
   }
   await env.DB.batch(stmts);
 
@@ -80,14 +101,14 @@ export async function dispatchRequest(env: Env, requestId: string) {
   const { results } = await env.DB.prepare(`SELECT c.* FROM contractors c JOIN contractor_categories cc ON cc.contractor_id = c.id WHERE cc.category = ?`)
     .bind(r.category).all<ContractorRow>();
   const top = rankContractors(r.zip, results);
-  const photos = await env.DB.prepare("SELECT r2_key FROM quote_photos WHERE request_id = ? ORDER BY r2_key").bind(requestId).all<{ r2_key: string }>();
+  const photos = await env.DB.prepare("SELECT storage_key FROM quote_photos WHERE request_id = ? ORDER BY storage_key").bind(requestId).all<{ storage_key: string }>();
   const photoUrls = photos.results.map((_, i) => `${env.PUBLIC_BASE_URL}/photos/${requestId}/${i + 1}?t=${encodeURIComponent(r.photo_access_token)}`);
   const sender = createEmailSender(env);
   const now = new Date().toISOString();
   for (const c of top) {
     await sender.send({ to: c.email, kind: "contractor_lead", requestId, ...renderContractorLead(r, c, photoUrls) });
-    await env.DB.prepare(`INSERT OR IGNORE INTO quote_notifications (id, request_id, contractor_id, score, distance_miles, rating_component, volume_component, proximity_component, sent_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(crypto.randomUUID(), requestId, c.id, c.score, c.distance_miles, c.rating_component, c.volume_component, c.proximity_component, now).run();
+    await env.DB.prepare(`INSERT INTO quote_notifications (id, request_id, contractor_id, score, distance_miles, rating_component, volume_component, proximity_component, sent_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (request_id, contractor_id) DO NOTHING`).bind(crypto.randomUUID(), requestId, c.id, c.score, c.distance_miles, c.rating_component, c.volume_component, c.proximity_component, now).run();
   }
   await sender.send({ to: r.email, kind: "homeowner_confirm", requestId, ...renderHomeownerConfirm(r, top.length) });
   return top;
@@ -101,7 +122,6 @@ async function handleVerify(url: URL, env: Env): Promise<Response> {
     .first<{ id: string; status: string; category: string }>();
   if (!r) return messagePage("Invalid link", "This confirmation link is invalid or expired.", 404, "err");
   if (r.status === "notified") return messagePage("Already sent", "Your request was already confirmed and sent to contractors.");
-  // Claim atomically so double clicks don't send twice.
   const claim = await env.DB.prepare("UPDATE quote_requests SET status = 'notified', verified_at = ? WHERE id = ? AND status = 'pending'")
     .bind(new Date().toISOString(), r.id).run();
   if (!claim.meta.changes) return messagePage("Already sent", "Your request was already confirmed.");
@@ -143,9 +163,11 @@ async function handlePhoto(url: URL, env: Env): Promise<Response> {
   const expired = () => withStatus(messagePage("Photos expired", "Photos expired after 2 days. QuoteLocal deletes every request, including its photos, 2 days after it is submitted. Please contact the homeowner directly for more pictures."), 410);
   if (!r) return expired();
   if (r.photo_access_token !== t || r.status !== "notified") return new Response("Not found", { status: 404 });
-  const obj = env.PHOTOS ? await env.PHOTOS.get(`requests/${reqId}/${n}`) : null;
-  if (!obj) return expired();
-  return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType ?? "application/octet-stream", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
+  const obj = await env.DB.prepare("SELECT bytes, content_type FROM quote_photos WHERE request_id = ? AND storage_key = ?")
+    .bind(reqId, `requests/${reqId}/${n}`).first<{ bytes: unknown; content_type: string }>();
+  const bytes = obj ? asBytes(obj.bytes) : null;
+  if (!obj || !bytes) return expired();
+  return new Response(Buffer.from(bytes), { headers: { "Content-Type": obj.content_type || "application/octet-stream", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
 }
 
 async function handleOutbox(url: URL, env: Env): Promise<Response> {
@@ -156,37 +178,99 @@ async function handleOutbox(url: URL, env: Env): Promise<Response> {
     const m = results.find((r) => r.id === id);
     return m ? new Response(m.html, { headers: { "Content-Type": "text/html; charset=utf-8" } }) : new Response("Not found", { status: 404 });
   }
-  return layout("Dev outbox", `<h2>Mock email outbox (dev only, nothing was sent)</h2><table border="1" cellpadding="4"><tr><th>When</th><th>To</th><th>Kind</th><th>Subject</th></tr>
+  return layout("Dev outbox", `<h2>Email log (preview only, nothing was sent)</h2><table border="1" cellpadding="4"><tr><th>When</th><th>To</th><th>Kind</th><th>Subject</th></tr>
 ${results.map((r) => `<tr><td>${esc(r.created_at)}</td><td>${esc(r.to_address)}</td><td>${esc(r.kind)}</td><td><a href="/dev/outbox?id=${esc(r.id)}">${esc(r.subject)}</a></td></tr>`).join("")}</table>`);
+}
+
+async function handleAdmin(req: Request, env: Env): Promise<Response> {
+  const identity = await requireIdentity(req);
+  if (identity instanceof Response) return wantsJson(req) ? identity : adminDenied();
+  const url = new URL(req.url);
+  if (req.method === "POST" && url.pathname === "/admin/contractors") {
+    const form = await req.formData();
+    const added = await addContractor(env.DB, form);
+    const rows = await listContractors(env.DB);
+    if (!added.ok) return withStatus(adminPage(identity, rows, added.errors), 400);
+    return adminPage(identity, rows, [], "Contractor added. No rating is shown.");
+  }
+  if (req.method === "POST" && url.pathname === "/admin/contractors/delete") {
+    const form = await req.formData();
+    const id = String(form.get("id") ?? "");
+    await env.DB.prepare("DELETE FROM contractors WHERE id = ?").bind(id).run();
+    return adminPage(identity, await listContractors(env.DB), [], "Contractor removed.");
+  }
+  if (req.method === "GET" && url.pathname === "/admin") return adminPage(identity, await listContractors(env.DB));
+  return new Response("Not found", { status: 404 });
+}
+
+async function handleExpire(url: URL, env: Env): Promise<Response> {
+  const id = url.searchParams.get("id") ?? "";
+  const created = new Date(Date.now() - 49 * 3600_000).toISOString();
+  const claim = await env.DB.prepare("UPDATE quote_requests SET created_at = ? WHERE id = ?").bind(created, id).run();
+  if (!claim.meta.changes) return json({ ok: false }, 404);
+  return json({ ok: true, id, created_at: created });
 }
 
 function withStatus(r: Response, status: number) { return new Response(r.body, { status, headers: r.headers }); }
 const formValues = (f: FormData) => Object.fromEntries(["name", "email", "phone", "zip", "category", "description"].map((k) => [k, String(f.get(k) ?? "")]));
 
+export async function buildEnv(req?: Request): Promise<Env> {
+  const cfg = appConfig(req);
+  return {
+    DB: await getDb(),
+    ENVIRONMENT: cfg.environment,
+    EMAIL_PROVIDER: cfg.emailProvider,
+    EMAIL_FROM: cfg.emailFrom,
+    PUBLIC_BASE_URL: cfg.publicBaseUrl,
+    TURNSTILE_SITE_KEY: cfg.turnstileSiteKey,
+    TURNSTILE_SECRET_KEY: cfg.turnstileSecretKey,
+    RESEND_API_KEY: cfg.resendApiKey,
+    showOutbox: cfg.showOutbox,
+    production: cfg.production,
+  };
+}
+
+export async function handleRequest(req: Request, env?: Env): Promise<Response> {
+  const resolved = env ?? await buildEnv(req);
+  const url = new URL(req.url);
+  const p = url.pathname;
+  try {
+    if (p !== "/api/cron/purge") await purgeIfDue(resolved);
+    if (req.method === "GET" && p === "/") return homePage(resolved.TURNSTILE_SITE_KEY);
+    if (req.method === "POST" && p === "/api/quote") return await handleQuote(req, resolved);
+    if (req.method === "GET" && p === "/verify") return await handleVerify(url, resolved);
+    if (req.method === "GET" && p === "/contractors/signup") return signupPage(resolved.TURNSTILE_SITE_KEY);
+    if (req.method === "POST" && p === "/api/contractors") return await handleSignup(req, resolved);
+    if (req.method === "GET" && p.startsWith("/photos/")) return await handlePhoto(url, resolved);
+    if (p === "/admin" || p.startsWith("/admin/")) return await handleAdmin(req, resolved);
+    if (req.method === "GET" && (p === "/dev/outbox" || p === "/dev/outbox.json")) {
+      if (!resolved.showOutbox) return new Response("Not found", { status: 404 });
+      return await handleOutbox(url, resolved);
+    }
+    if (req.method === "POST" && p === "/dev/expire") {
+      if (resolved.production) return new Response("Not found", { status: 404 });
+      return await handleExpire(url, resolved);
+    }
+    if ((req.method === "GET" || req.method === "POST") && p === "/api/cron/purge") {
+      if (!cronAuthorized(req, resolved.production)) return json({ ok: false }, 401);
+      const result = await purgeExpired(resolved);
+      console.log("purge", JSON.stringify(result));
+      return json({ ok: true, ...result });
+    }
+    if (req.method === "GET") { const r = seoRoute(p); if (r) return r; }
+    if (p === "/health") return json({ ok: true });
+    return new Response("Not found", { status: 404 });
+  } catch (e) {
+    console.error(e);
+    return new Response("Something went wrong.", { status: 500 });
+  }
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    const url = new URL(req.url);
-    const p = url.pathname;
-    try {
-      if (req.method === "GET" && p === "/") return homePage(env.TURNSTILE_SITE_KEY);
-      if (req.method === "POST" && p === "/api/quote") return await handleQuote(req, env);
-      if (req.method === "GET" && p === "/verify") return await handleVerify(url, env);
-      if (req.method === "GET" && p === "/contractors/signup") return signupPage(env.TURNSTILE_SITE_KEY);
-      if (req.method === "POST" && p === "/api/contractors") return await handleSignup(req, env);
-      if (req.method === "GET" && p.startsWith("/photos/")) return await handlePhoto(url, env);
-      if (req.method === "GET" && (p === "/dev/outbox" || p === "/dev/outbox.json")) {
-        if (env.ENVIRONMENT !== "development") return new Response("Not found", { status: 404 });
-        return await handleOutbox(url, env);
-      }
-      if (req.method === "GET") { const r = seoRoute(p); if (r) return r; }
-      if (p === "/health") return json({ ok: true });
-      return new Response("Not found", { status: 404 });
-    } catch (e) {
-      console.error(e);
-      return new Response("Something went wrong.", { status: 500 });
-    }
+    return handleRequest(req, env);
   },
-  async scheduled(_ev: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+  async scheduled(_ev: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
     ctx.waitUntil(purgeExpired(env).then((r) => console.log("purge", JSON.stringify(r))));
   },
-} satisfies ExportedHandler<Env>;
+};
