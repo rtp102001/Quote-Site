@@ -1,15 +1,16 @@
 # E2E results
 
-Run: Sun Nov 01 2026 08:53:26 GMT-0500 (Eastern Standard Time)
-Base: http://127.0.0.1:8799
+Run: Wed Dec 16 2026 02:46:49 GMT+0000 (Coordinated Universal Time)
+Base: http://127.0.0.1:8787
 
-- PASS submit -> 202 {"ok":true,"requestId":"a353b2a6-9895-4aa7-a019-e78866ccca2a","status":"pending_verification"}
+- PASS submit -> 202 {"ok":true,"requestId":"ed58e023-3813-4d76-b7d0-6cacc6ed470d","status":"pending_verification"}
 - PASS 0 photos rejected -> 400
 - PASS out-of-county ZIP 27601 rejected with friendly message -> 400
 - PASS verification email rendered in mock outbox
-- PASS verify -> exactly 10 contractors selected
+- PASS verify -> 10 contractors selected, ranked by distance
 - PASS 10 contractor lead emails rendered
-- PASS leads go to SAMPLE @example.com contractors, reply-to homeowner
+- PASS leads go to seeded contractors, reply-to homeowner, nothing sent
+- PASS contractors ranked by distance 13.5, 13.5, 19, 19, 19, 19, 19.9, 28, 28, 28
 - PASS photo link serves image -> 200
 - PASS photo link with bad token is 404
 - PASS homeowner confirmation rendered
@@ -24,42 +25,48 @@ Base: http://127.0.0.1:8799
 - PASS /smithfield -> 200, no rating claims
 - PASS /archer-lodge -> 200, no rating claims
 - PASS home has FAQPage schema + canonical, no aggregateRating
+- PASS contact email is off the home page
+- PASS admin as local owner -> 200
+- PASS admin without a real sign-in -> 401
+- PASS backdated request for purge -> 200
+- PASS purge deleted request and photos -> {"ok":true,"requests":1,"photos":3,"storageDeleted":3,"storageSkipped":false}
+- PASS purged photo link -> 410
 
 ## Top 10 selected (Septic & Plumbing, ZIP 27542 Kenly, Johnston County)
 
 | # | Business | Rating | Reviews | Miles | Score |
 |---|---|---|---|---|---|
-| 1 | SAMPLE: Kenly Septic & Plumbing | 0 | 0 | 0 | 1 |
-| 2 | SAMPLE: Micro Septic & Plumbing | 0 | 0 | 5 | 0.9009 |
-| 3 | SAMPLE: Pine Level Septic & Plumbing | 0 | 0 | 8.8 | 0.8234 |
-| 4 | SAMPLE: Princeton Septic & Plumbing | 0 | 0 | 9.1 | 0.8172 |
-| 5 | SAMPLE: Selma Septic & Plumbing | 0 | 0 | 9.9 | 0.8028 |
-| 6 | SAMPLE: Pikeville Septic & Plumbing | 0 | 0 | 10.5 | 0.7892 |
-| 7 | SAMPLE: Wilson's Mills Septic & Plumbing | 0 | 0 | 12.8 | 0.7436 |
-| 8 | SAMPLE: Smithfield Septic & Plumbing | 0 | 0 | 13.5 | 0.7304 |
-| 9 | SAMPLE: Wilson Septic & Plumbing | 0 | 0 | 14.6 | 0.7077 |
-| 10 | SAMPLE: Clayton / Archer Lodge Septic & Plumbing | 0 | 0 | 15.1 | 0.6988 |
+| 1 | Zoom Drain Smithfield | 0 | 0 | 13.5 | 0.7304 |
+| 2 | Abel Septic Tank Cleaning | 0 | 0 | 13.5 | 0.7304 |
+| 3 | Jim's Septic Solutions, LLC | 0 | 0 | 19 | 0.6197 |
+| 4 | Neuse River Septic Tank Pumping | 0 | 0 | 19 | 0.6197 |
+| 5 | JoCo Plumbing NC | 0 | 0 | 19 | 0.6197 |
+| 6 | Balos Plumbing LLC | 0 | 0 | 19 | 0.6197 |
+| 7 | C & M Plumbing & Septic Tanks | 0 | 0 | 19.9 | 0.6026 |
+| 8 | Seabound Septic Services & Waste Management | 0 | 0 | 28 | 0.4393 |
+| 9 | J&J Septic Services | 0 | 0 | 28 | 0.4393 |
+| 10 | Hardison Services | 0 | 0 | 28 | 0.4393 |
 
 ## Sample rendered lead email (text)
 
 ```
 Subject: New Septic & Plumbing quote request near 27542
-To: sample.septic_plumbing.07@example.com
-Reply-To: e2e+1793541205640@example.com
+To: noemail+real_septic_plumbing_09@quotelocal.invalid
+Reply-To: e2e+1797389209149@example.com
 
-New Septic & Plumbing request near 27542 (~15.1 mi)
+New Septic & Plumbing request near 27542 (~28 mi)
 
 Name: E2E Homeowner
-Email: e2e+1793541205640@example.com
+Email: e2e+1797389209149@example.com
 Phone: (919) 555-0199
 ZIP: 27542
 
 Septic alarm is going off and the yard is soggy near the tank.
 
 Photos (links expire after 2 days):
-http://127.0.0.1:8799/photos/a353b2a6-9895-4aa7-a019-e78866ccca2a/1?t=8rrmFGBfZ3IpEHOfMS5Qhp1Pml0xv1XSUz-M2C98qcI
-http://127.0.0.1:8799/photos/a353b2a6-9895-4aa7-a019-e78866ccca2a/2?t=8rrmFGBfZ3IpEHOfMS5Qhp1Pml0xv1XSUz-M2C98qcI
-http://127.0.0.1:8799/photos/a353b2a6-9895-4aa7-a019-e78866ccca2a/3?t=8rrmFGBfZ3IpEHOfMS5Qhp1Pml0xv1XSUz-M2C98qcI
+http://localhost:8787/photos/ed58e023-3813-4d76-b7d0-6cacc6ed470d/1?t=Gkh_54U3RYusIoqFW9xCUi8H5jXK6JKZ6yxvzkXi4mg
+http://localhost:8787/photos/ed58e023-3813-4d76-b7d0-6cacc6ed470d/2?t=Gkh_54U3RYusIoqFW9xCUi8H5jXK6JKZ6yxvzkXi4mg
+http://localhost:8787/photos/ed58e023-3813-4d76-b7d0-6cacc6ed470d/3?t=Gkh_54U3RYusIoqFW9xCUi8H5jXK6JKZ6yxvzkXi4mg
 
 Please contact the homeowner directly.
 ```

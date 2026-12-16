@@ -1,6 +1,6 @@
 import { layout } from "./pages";
 import { esc } from "./html";
-import { SITE_URL, PRIVACY_EMAIL, LAST_UPDATED } from "./site";
+import { SITE_URL, LAST_UPDATED } from "./site";
 import { CAT_PAGES, TOWN_PAGES, PUBLIC_PATHS, DISCLAIMER, catLabel, ORG_LD, type CatPage, type TownPage } from "./content";
 import { CATEGORIES } from "./categories";
 
@@ -45,10 +45,10 @@ export function privacyPage(): Response {
 <h3>What we collect from homeowners</h3><p>When you request quotes: your name, email, phone, ZIP, service category, job description and 1 to 5 photos. We also process your IP address for rate limiting and spam prevention, and a Cloudflare Turnstile check to confirm you're a person.</p>
 <h3>What we collect from contractors</h3><p>When a contractor signs up: contact name, business name, email, phone, business ZIP, service radius and services offered. If we record a rating, we store it only with a link to the public source it came from.</p>
 <h3>How we use it</h3><p>Only to confirm your email, send your request to matched contractors, send you a confirmation, prevent abuse, and keep anonymous daily counts of requests by category (no personal details).</p>
-<h3>Who receives it</h3><p>Up to 10 matched contractors who serve your ZIP receive your name, phone, email, ZIP, description and private links to your photos. No one else, apart from the service providers that run QuoteLocal: Cloudflare (hosting, database, photo storage in R2, spam checks) and our email delivery provider.</p>
+<h3>Who receives it</h3><p>Up to 10 matched contractors who serve your ZIP receive your name, phone, email, ZIP, description and private links to your photos. No one else, apart from the service providers that run QuoteLocal: Grok Build (hosting and the database that also stores photos) and Cloudflare Turnstile (the spam check). Email delivery is not turned on for this preview; messages are kept in an owner-only log and are not sent.</p>
 <h3>How long we keep it</h3><p>Your request, contact details and photos are deleted automatically 2 days after you submit it, and photo links stop working then. Rate-limit records are deleted on the same schedule. Contractors may keep the details you were sent under their own policies; ask them directly. Contractor listings are kept until the contractor asks us to remove them.</p>
 <h3>We don't sell your data</h3><p>We don't sell, rent or share your information for advertising. We don't use advertising or tracking cookies.</p>
-<h3>Your choices</h3><p>To ask us to delete your information sooner, correct it, or remove a contractor listing, email ${esc(PRIVACY_EMAIL)}. We'll respond within a reasonable time.</p>
+<h3>Your choices</h3><p>Requests, including photos, are deleted automatically 2 days after they are submitted. A contact email is not published yet, so earlier deletion and listing-removal requests are not available from this preview.</p>
 <h3>Children</h3><p>QuoteLocal is for adults. We don't knowingly collect information from children under 13.</p>
 <h2>Terms</h2>
 <h3>What QuoteLocal does</h3><p>QuoteLocal only passes your request to local contractors. We don't perform, guarantee, endorse or supervise contractors' work, we're not a party to any agreement between you and a contractor, and we don't handle payments.</p>
@@ -56,7 +56,7 @@ export function privacyPage(): Response {
 <h3>Acceptable use</h3><p>Submit only real requests about property you own or manage, with photos you have the right to share. Contractors must provide accurate business information.</p>
 <h3>No warranty</h3><p>QuoteLocal is provided as is. We don't promise that any contractor will respond or that any quote will be accurate.</p>
 <h3>Changes</h3><p>We may update this page. The "last updated" date above shows the latest version.</p>
-<h3>Contact</h3><p>Questions: ${esc(PRIVACY_EMAIL)}.</p>`), {
+<h3>Contact</h3><p>A contact email is not published yet.</p>`), {
     path: "/privacy", fullTitle: "Privacy & Terms | QuoteLocal",
     description: "How QuoteLocal handles your quote request: what we collect, who receives it, how long we keep it, and how to request deletion." });
 }
@@ -66,7 +66,7 @@ export function sitemapXml(): Response {
   return new Response(body, { headers: { "Content-Type": "application/xml; charset=utf-8" } });
 }
 export function robotsTxt(): Response {
-  return new Response(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /verify\nDisallow: /photos/\nDisallow: /dev/\n\nSitemap: ${SITE_URL}/sitemap.xml\n`, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  return new Response(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /verify\nDisallow: /photos/\nDisallow: /dev/\nDisallow: /admin\n\nSitemap: ${SITE_URL}/sitemap.xml\n`, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 export function llmsTxt(): Response {
   const t = `# QuoteLocal

@@ -1,5 +1,5 @@
 import { CATEGORIES } from "./categories";
-import { SITE_URL, PRIVACY_EMAIL } from "./site";
+import { SITE_URL } from "./site";
 import serviceZips from "../data/service-zips.json";
 
 export const DISCLAIMER = "QuoteLocal doesn't check contractor licenses or insurance. Before hiring, ask each pro for a written estimate, proof of NC license and insurance, and references.";
@@ -10,7 +10,7 @@ export const HOME_FAQ: [string, string][] = [
   ["Which areas do you serve?", "Johnston County, NC only, including Smithfield, Clayton, Selma, Benson, Four Oaks, Kenly, Princeton, Pine Level, Archer Lodge and Wilson's Mills. You need a Johnston County ZIP to submit a request."],
   ["Do you check licenses or insurance?", "No. QuoteLocal doesn't check contractor licenses or insurance, so ask each pro for a written estimate, proof of NC license and insurance, and references before hiring."],
   ["Who sees my information?", "Only the up to 10 matched contractors. They receive your name, phone, email, ZIP, description and photo links. We don't sell your data."],
-  ["How do I get removed or delete my request?", `Your request is deleted automatically 2 days after you submit it. To ask for earlier deletion, email ${PRIVACY_EMAIL}.`],
+  ["How do I get removed or delete my request?", "Your request is deleted automatically 2 days after you submit it. A contact email is not published yet."],
   ["How do contractors join?", "Contractors sign up for free on our contractor sign-up page with their business details, ZIP, service radius and services."],
 ];
 

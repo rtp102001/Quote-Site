@@ -26,5 +26,20 @@ for (const f of files) {
 }
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
 for (const [k, v] of Object.entries(pkg.scripts)) if (/--remote/.test(v) && /contractors\.sql/.test(v)) { bad++; console.error(`FAIL script ${k} loads the dev seed remotely`); }
+
+// Launch rating check: every real contractor is stored at zero with no source link.
+const real = readFileSync("seed/contractors-johnston-real.sql", "utf8");
+const realRows = [...real.matchAll(/INSERT INTO contractors\s*\(([^)]*)\)\s*VALUES\s*\((.*)\);/gi)];
+let nonzero = 0;
+for (const m of realRows) {
+  const cols = m[1].split(",").map((c) => c.trim()), vals = splitVals(m[2]);
+  const rating = Number(vals[cols.indexOf("rating")] ?? 0);
+  const reviews = Number(vals[cols.indexOf("review_count")] ?? 0);
+  const src = vals[cols.indexOf("rating_source_url")] ?? "NULL";
+  if (rating !== 0 || reviews !== 0 || src !== "NULL") nonzero++;
+}
+if (!realRows.length) { bad++; console.error("FAIL launch rating check: real contractor seed is empty"); }
+if (nonzero) { bad++; console.error(`FAIL launch rating check: ${nonzero} contractors are not zeroed`); }
 if (bad) { console.error("Pre-deploy check failed."); process.exit(1); }
 console.log(`Pre-deploy check passed (${files.length} files scanned).`);
+console.log(`Launch rating check passed (${realRows.length} contractors, every rating 0, no source link).`);

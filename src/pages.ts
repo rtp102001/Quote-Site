@@ -106,6 +106,7 @@ fieldset{border:0;padding:0;margin:0 0 16px}legend{padding:0;margin-bottom:8px}
 .msg .badge{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;margin:0 auto 16px;background:#e7f0ea;color:var(--brand)}
 .msg.err .badge{background:#fdecea;color:var(--err)}
 .msg h1{font-size:clamp(1.6rem,4vw,2.2rem);margin:0 0 8px;letter-spacing:-.02em}.msg p{color:var(--muted);font-size:1.05rem}
+table{width:100%;border-collapse:collapse;font-size:.92rem;margin:0 0 24px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .site-f{border-top:1px solid var(--line);padding:28px 0;color:var(--muted);font-size:.88rem;margin-top:24px}
 .site-f .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
 .perks{display:grid;gap:12px;grid-template-columns:1fr;margin:0 0 20px;padding:0;list-style:none}
@@ -132,7 +133,7 @@ ${opts.siteKey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/ap
 <header class="site-h"><div class="wrap"><a class="logo" href="/" aria-label="${BRAND} ${AREA} home"><span class="logo-mark">${icon("pin", 20)}</span><span>${BRAND}<small>${AREA}, NC</small></span></a>
 <nav class="nav" aria-label="Main"><a href="/contractors/signup">For contractors</a></nav></div></header>
 <main id="main">${body}</main>
-<footer class="site-f"><div class="wrap"><span>© ${BRAND} — ${AREA}, NC. Free for homeowners.</span><span>We send your request to local pros. We don't handle payments or projects. <a href="/privacy">Privacy &amp; Terms</a></span></div></footer>
+<footer class="site-f"><div class="wrap"><span>© ${BRAND} — ${AREA}, NC. Free for homeowners.</span><span>We send your request to local pros. We don't handle payments or projects. <a href="/privacy">Privacy &amp; Terms</a> · <a href="/admin">Owner</a></span></div></footer>
 </body></html>`;
   return new Response(html, { status: opts.status ?? 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }

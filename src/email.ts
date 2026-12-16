@@ -2,6 +2,7 @@ import { categoryLabel } from "./categories";
 import { esc } from "./html";
 import type { RankedContractor } from "./ranking";
 import { PRIVACY_URL } from "./site";
+import type { Sql } from "./sql";
 
 export interface EmailMessage {
   to: string; replyTo?: string; subject: string; html: string; text: string;
@@ -10,13 +11,13 @@ export interface EmailMessage {
 export interface EmailSender { send(msg: EmailMessage): Promise<void> }
 
 export interface EmailEnv {
-  DB: D1Database; EMAIL_PROVIDER: string; EMAIL_FROM: string;
+  DB: Sql; EMAIL_PROVIDER: string; EMAIL_FROM: string;
   RESEND_API_KEY?: string; CLOUDFLARE_API_TOKEN?: string; CLOUDFLARE_EMAIL_API_URL?: string;
 }
 
-/** Local/dev sender: logs to console and stores the rendered email in D1 (viewable at /dev/outbox). Never sends. */
+/** Preview sender: logs the message and stores it in the outbox. Nothing is delivered. */
 export class ConsoleEmailSender implements EmailSender {
-  constructor(private db: D1Database) {}
+  constructor(private db: Sql) {}
   async send(m: EmailMessage) {
     console.log(`[mock-email] to=${m.to} kind=${m.kind} subject=${JSON.stringify(m.subject)}`);
     await this.db.prepare(`INSERT INTO email_outbox (id, to_address, reply_to, subject, html, text_body, kind, request_id, created_at)
